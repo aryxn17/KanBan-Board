@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Advanced Kanban Board</title>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: "Segoe UI", sans-serif;
+}
+
+/* THEME VARIABLES */
+:root {
+  --bg: linear-gradient(135deg, #667eea, #764ba2);
+  --card: rgba(255,255,255,0.15);
+  --text: white;
+
+  --todo: #6c63ff;
+  --doing: #ffb347;
+  --done: #4cd964;
+}
+
+body.light {
+  --bg: #f6f8fc;
+  --card: #ffffff;
+  --text: #222;
+
+  --todo: #5b5ce6;
+  --doing: #ff9f1c;
+  --done: #2ecf73;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  transition: 0.3s;
+}
+
+/* HEADER */
+header {
+  display: flex;
+  justify-content: space-between;
+  padding: 15px 20px;
+}
+
+.search {
+  padding: 8px;
+  border-radius: 8px;
+  border: none;
+  outline: none;
+}
+
+.toggle {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+}
+
+/* BOARD */
+.board {
+  display: flex;
+  gap: 20px;
+  padding: 20px;
+  flex-wrap: wrap;
+}
+
+/* COLUMN */
+.column {
+  flex: 1;
+  min-width: 280px;
+  padding: 15px;
+  border-radius: 16px;
+  backdrop-filter: blur(10px);
+  background: var(--card);
+  border-top: 4px solid transparent;
+  transition: 0.3s;
+}
+
+/* COLUMN COLORS */
+.column[data-col="todo"] { border-top-color: var(--todo); }
+.column[data-col="doing"] { border-top-color: var(--doing); }
+.column[data-col="done"] { border-top-color: var(--done); }
+
+body.light .column {
+  box-shadow: 0 8px 20px rgba(0,0,0,0.06);
+}
+
+/* TASKS */
+.tasks {
+  min-height: 100px;
+}
+
+.task {
+  padding: 10px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background: rgba(0,0,0,0.25);
+  cursor: grab;
+  transition: 0.25s ease;
+}
+
+body.light .task {
+  background: #f1f3f9;
+  border: 1px solid #e0e4ef;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+}
+
+.task:hover {
+  transform: translateY(-2px) scale(1.01);
+}
+
+.task.dragging {
+  opacity: 0.5;
+}
+
+/* INPUT */
+.task input {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: inherit;
+  outline: none;
+}
+
+/* BUTTON */
+.add-btn {
+  width: 100%;
+  padding: 8px;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  margin-top: 10px;
+  background: rgba(0,0,0,0.1);
+}
+
+body.light .add-btn {
+  background: #eef1f7;
+}
+
+.add-btn:hover {
+  transform: scale(1.03);
+}
+
+/* RESPONSIVE */
+@media (max-width: 768px) {
+  .board {
+    flex-direction: column;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <input class="search" placeholder="Search tasks...">
+  <button class="toggle">🌗 Toggle Theme</button>
+</header>
+
+<div class="board">
+
+  <div class="column" data-col="todo">
+    <h3>To Do</h3>
+    <div class="tasks"></div>
+    <button class="add-btn">+ Add Task</button>
+  </div>
+
+  <div class="column" data-col="doing">
+    <h3>Doing</h3>
+    <div class="tasks"></div>
+    <button class="add-btn">+ Add Task</button>
+  </div>
+
+  <div class="column" data-col="done">
+    <h3>Done</h3>
+    <div class="tasks"></div>
+    <button class="add-btn">+ Add Task</button>
+  </div>
+
+</div>
+
+<script>
+let data = JSON.parse(localStorage.getItem("kanban")) || {
+  todo: [],
+  doing: [],
+  done: []
+};
+
+const theme = localStorage.getItem("theme") || "dark";
+document.body.classList.toggle("light", theme === "light");
+
+/* SAVE */
+function save() {
+  localStorage.setItem("kanban", JSON.stringify(data));
+}
+
+/* CREATE TASK */
+function createTask(text, col) {
+  const div = document.createElement("div");
+  div.className = "task";
+  div.draggable = true;
+
+  // LEFT BORDER COLOR
+  div.style.borderLeft = `4px solid var(--${col})`;
+
+  const input = document.createElement("input");
+  input.value = text;
+
+  input.oninput = () => {
+    const i = data[col].indexOf(text);
+    data[col][i] = input.value;
+    save();
+  };
+
+  div.appendChild(input);
+
+  div.addEventListener("dragstart", () => {
+    div.classList.add("dragging");
+  });
+
+  div.addEventListener("dragend", () => {
+    div.classList.remove("dragging");
+    updateData();
+  });
+
+  return div;
+}
+
+/* RENDER */
+function render(filter = "") {
+  document.querySelectorAll(".column").forEach(col => {
+    const key = col.dataset.col;
+    const container = col.querySelector(".tasks");
+    container.innerHTML = "";
+
+    data[key]
+      .filter(t => t.toLowerCase().includes(filter.toLowerCase()))
+      .forEach(t => container.appendChild(createTask(t, key)));
+  });
+}
+
+/* UPDATE */
+function updateData() {
+  document.querySelectorAll(".column").forEach(col => {
+    const key = col.dataset.col;
+    const tasks = col.querySelectorAll("input");
+    data[key] = [...tasks].map(t => t.value);
+  });
+  save();
+}
+
+/* ADD TASK */
+document.querySelectorAll(".add-btn").forEach(btn => {
+  btn.onclick = () => {
+    const col = btn.parentElement.dataset.col;
+    data[col].push("New Task");
+    save();
+    render(document.querySelector(".search").value);
+  };
+});
+
+/* SEARCH */
+document.querySelector(".search").addEventListener("input", e => {
+  render(e.target.value);
+});
+
+/* THEME */
+document.querySelector(".toggle").onclick = () => {
+  document.body.classList.toggle("light");
+  localStorage.setItem("theme",
+    document.body.classList.contains("light") ? "light" : "dark"
+  );
+};
+
+/* DRAG SYSTEM */
+document.querySelectorAll(".tasks").forEach(container => {
+  container.addEventListener("dragover", e => {
+    e.preventDefault();
+
+    const dragging = document.querySelector(".dragging");
+    const after = [...container.children].find(child => {
+      const rect = child.getBoundingClientRect();
+      return e.clientY < rect.top + rect.height / 2;
+    });
+
+    if (after) {
+      container.insertBefore(dragging, after);
+    } else {
+      container.appendChild(dragging);
+    }
+  });
+});
+
+/* INIT */
+render();
+</script>
+
+</body>
+</html>
